@@ -1,8 +1,8 @@
 import express, { NextFunction, Request, Response } from 'express';
 import { authRouter } from './auth';
-import { matchesRouter } from './matches';
+import { createMatchesRouter, MatchesDeps } from './matches';
 
-export function createApp() {
+export function createApp(deps: MatchesDeps = {}) {
   const app = express();
   app.use(express.json({ limit: '10kb' }));
 
@@ -17,7 +17,7 @@ export function createApp() {
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRouter);
-  app.use('/api/matches', matchesRouter);
+  app.use('/api/matches', createMatchesRouter(deps));
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
