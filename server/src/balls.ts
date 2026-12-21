@@ -31,30 +31,23 @@ export function mapBall(r: any): Ball {
  * (i.e. after COMMIT), so the DB is always ahead of the socket.
  */
 export async function appendBall(matchId: string, b: NewBall, db: Pool = pool): Promise<Ball> {
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-    const upd = await client.query(
-      'UPDATE matches SET last_seq = last_seq + 1 WHERE id = $1 RETURNING last_seq',
-      [matchId],
-    );
-    if (!upd.rowCount) throw new Error(`match ${matchId} not found`);
-    const seq: number = upd.rows[0].last_seq;
-    const ins = await client.query(
-      `INSERT INTO balls (match_id, seq, innings, over, ball_in_over, batter, bowler,
-         runs_bat, extras, extra_type, is_legal, wicket, wicket_kind, dismissed)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
-      [matchId, seq, b.innings, b.over, b.ballInOver, b.batter, b.bowler, b.runsBat, b.extras,
-        b.extraType, b.isLegal, b.wicket, b.wicketKind, b.dismissed],
-    );
-    await client.query('COMMIT');
-    return mapBall(ins.rows[0]);
-  } catch (e) {
-    await client.query('ROLLBACK');
-    throw e;
-  } finally {
-    client.release();
-  }
+  // One statement = one round trip. It is atomic (all or nothing), and the UPDATE locks the
+  // match row, so concurrent writers queue up and seq stays gapless and increasing.
+  const r = await db.query(
+    `WITH s AS (
+       UPDATE matches SET last_seq = last_seq + 1 WHERE id = $1 RETURNING last_seq
+     )
+     INSERT INTO balls (match_id, seq, innings, over, ball_in_over, batter, bowler,
+                        runs_bat, extras, extra_type, is_legal, wicket, wicket_kind, dismissed)
+     SELECT $1::text, s.last_seq, $2::int, $3::int, $4::int, $5::text, $6::text,
+            $7::int, $8::int, $9::text, $10::boolean, $11::boolean, $12::text, $13::text
+     FROM s
+     RETURNING *`,
+    [matchId, b.innings, b.over, b.ballInOver, b.batter, b.bowler, b.runsBat, b.extras,
+      b.extraType, b.isLegal, b.wicket, b.wicketKind, b.dismissed],
+  );
+  if (!r.rowCount) throw new Error(`match ${matchId} not found`);
+  return mapBall(r.rows[0]);
 }
 
 /**
