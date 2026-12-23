@@ -53,6 +53,18 @@ export class Hub {
     }
   }
 
+    /** Send a non-ball message (chat, leaderboard) to every LIVE client in a match room. */
+  broadcastJson(matchId: string, msg: object): void {
+    const room = this.rooms.get(matchId);
+    if (!room) return;
+    const payload = JSON.stringify(msg);
+    for (const c of room) {
+      if (c.state === 'live' && c.ws.readyState === WebSocket.OPEN && c.ws.bufferedAmount <= MAX_BUFFERED_BYTES) {
+        c.ws.send(payload);
+      }
+    }
+  }
+
   close(): void {
     clearInterval(this.heartbeat);
     for (const room of this.rooms.values()) for (const c of room) c.ws.terminate();

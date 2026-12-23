@@ -1,8 +1,16 @@
 import express, { NextFunction, Request, Response } from 'express';
 import { authRouter } from './auth';
+import { createChatRouter } from './chat';
 import { createMatchesRouter, MatchesDeps } from './matches';
+import { createPredictionsRouter, Publish } from './predictions';
+import { createStateRouter } from './state';
 
-export function createApp(deps: MatchesDeps = {}) {
+export interface AppDeps extends MatchesDeps {
+  /** Push a non-ball message (chat, leaderboard) to the fans of a match. Wired in index.ts. */
+  publish?: Publish;
+}
+
+export function createApp(deps: AppDeps = {}) {
   const app = express();
   app.use(express.json({ limit: '10kb' }));
 
@@ -18,6 +26,9 @@ export function createApp(deps: MatchesDeps = {}) {
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRouter);
   app.use('/api/matches', createMatchesRouter(deps));
+  app.use('/api/matches', createStateRouter());
+  app.use('/api/matches', createPredictionsRouter());
+  app.use('/api/matches', createChatRouter({ publish: deps.publish }));
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
