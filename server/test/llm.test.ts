@@ -91,6 +91,36 @@ describe('RateLimitedLlm', () => {
   });
 });
 
+describe('config hygiene', () => {
+  it('cleans quotes, spaces and a models/ prefix from the model, and quotes from the key', async () => {
+    let url = '';
+    let key = '';
+    const llm = new RateLimitedLlm({
+      ...base, provider: ' Gemini ', apiKey: ' "abc123" ', model: ' "models/gemini-3.5-flash-lite" ',
+      fetchFn: (async (u: string, init: { headers: Record<string, string> }) => {
+        url = u; key = init.headers['x-goog-api-key'];
+        return resp({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
+      }) as unknown as typeof fetch,
+    });
+    expect(await llm.complete({ system: 's', user: 'u' })).toBe('ok');
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
+    expect(key).toBe('abc123');
+  });
+
+  it('treats an invalid Gemini model id as a config error instead of calling the API', async () => {
+    let called = false;
+    const llm = new RateLimitedLlm({ ...base, model: 'gemini 3.5 flash lite', fetchFn: (async () => { called = true; return resp({}); }) as unknown as typeof fetch });
+    expect(llm.available()).toBe(false);
+    expect((await failure(llm.complete({ system: 's', user: 'u' }))) instanceof LlmUnavailable).toBe(true);
+    expect(called).toBe(false);
+  });
+
+  it('still allows OpenRouter style model ids with a slash and a colon', () => {
+    const llm = new RateLimitedLlm({ ...base, provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.1-8b-instruct:free' });
+    expect(llm.available()).toBe(true);
+  });
+});
+
 describe('parseJsonObject', () => {
   it('finds the JSON object inside fenced or chatty output', () => {
     expect(parseJsonObject('```json\n{"a": 1}\n```')).toEqual({ a: 1 });

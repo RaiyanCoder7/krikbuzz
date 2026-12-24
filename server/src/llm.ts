@@ -47,16 +47,35 @@ export function parseJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
+/** Env values often arrive with stray quotes or spaces (pasted into a dashboard). Strip them. */
+const clean = (s: string) => s.trim().replace(/^["'`]+|["'`]+$/g, '').trim();
+
 export class RateLimitedLlm implements LlmClient {
   private calls: number[] = [];
   private cooldownUntil = 0;
   private lastWarn = 0;
   private fetchFn: typeof fetch;
   private now: () => number;
+  private o: LlmOptions;
+  private modelOk = true;
 
-  constructor(private o: LlmOptions) {
-    this.fetchFn = o.fetchFn ?? fetch;
-    this.now = o.now ?? Date.now;
+  constructor(options: LlmOptions) {
+    this.o = {
+      ...options,
+      provider: clean(options.provider).toLowerCase(),
+      apiKey: clean(options.apiKey),
+      // the API path already contains "models/", so a pasted "models/gemini-..." would double it
+      model: clean(options.model).replace(/^models\//, ''),
+      baseUrl: clean(options.baseUrl),
+    };
+    this.fetchFn = options.fetchFn ?? fetch;
+    this.now = options.now ?? Date.now;
+    if (this.o.provider && this.o.apiKey) {
+      // Gemini model ids are plain tokens like gemini-3.5-flash-lite. Anything else is a config mistake.
+      this.modelOk = this.o.provider !== 'gemini' || !this.model() || /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(this.model());
+      if (this.modelOk) console.log(`[llm] provider=${this.o.provider} model=${this.model() || '(not set)'} rpm=${this.o.rpm}`);
+      else console.warn(`[llm] LLM_MODEL "${this.o.model}" is not a valid model id (use e.g. gemini-3.5-flash-lite, no quotes or spaces). AI calls are disabled.`);
+    }
   }
 
   private model(): string {
@@ -64,7 +83,7 @@ export class RateLimitedLlm implements LlmClient {
   }
 
   available(): boolean {
-    if (!this.o.provider || !this.o.apiKey || !this.model()) return false;
+    if (!this.o.provider || !this.o.apiKey || !this.model() || !this.modelOk) return false;
     if (this.o.provider !== 'gemini' && !this.o.baseUrl) return false;
     return this.now() >= this.cooldownUntil;
   }
