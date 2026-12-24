@@ -14,6 +14,14 @@ export const config = {
   ballIntervalMs: Number(process.env.BALL_INTERVAL_MS ?? 2500),
   oversPerInnings: Number(process.env.OVERS_PER_INNINGS ?? 5),
   runDemoSimulator: process.env.RUN_SIMULATOR !== 'false',
+  // LLM. provider: gemini | groq | openrouter | openai. Leave LLM_API_KEY empty to run without AI
+  // (commentary then uses templates, Ask uses its rule router, moderation uses the local filter).
+  llmProvider: (process.env.LLM_PROVIDER ?? '').toLowerCase(),
+  llmApiKey: process.env.LLM_API_KEY ?? '',
+  llmModel: process.env.LLM_MODEL ?? '',
+  llmBaseUrl: process.env.LLM_BASE_URL ?? '',
+  llmRpm: Number(process.env.LLM_RPM ?? 10), // set to your provider's real requests-per-minute limit
+  llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 4000),
 };
 
 /** Fail fast on boot instead of failing on the first request. */
