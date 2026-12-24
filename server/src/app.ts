@@ -1,9 +1,11 @@
 import express, { NextFunction, Request, Response } from 'express';
+import { createAskRouter } from './ask';
 import { authRouter } from './auth';
 import { createChatRouter } from './chat';
 import { createMatchesRouter, MatchesDeps } from './matches';
 import { createPredictionsRouter, Publish } from './predictions';
 import { createStateRouter } from './state';
+import { createSummaryRouter } from './summary';
 
 export interface AppDeps extends MatchesDeps {
   /** Push a non-ball message (chat, leaderboard) to the fans of a match. Wired in index.ts. */
@@ -12,6 +14,8 @@ export interface AppDeps extends MatchesDeps {
 
 export function createApp(deps: AppDeps = {}) {
   const app = express();
+  // Behind Render's proxy: use the real client IP (needed for the per-IP rate limit on /ask).
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '10kb' }));
 
   // The API is called from a separate origin (static frontend), so allow it.
@@ -29,6 +33,8 @@ export function createApp(deps: AppDeps = {}) {
   app.use('/api/matches', createStateRouter());
   app.use('/api/matches', createPredictionsRouter());
   app.use('/api/matches', createChatRouter({ publish: deps.publish }));
+  app.use('/api/matches', createAskRouter());
+  app.use('/api/matches', createSummaryRouter());
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
