@@ -14,6 +14,8 @@ export const config = {
   ballIntervalMs: Number(process.env.BALL_INTERVAL_MS ?? 2500),
   oversPerInnings: Number(process.env.OVERS_PER_INNINGS ?? 5),
   runDemoSimulator: process.env.RUN_SIMULATOR !== 'false',
+  // The demo match never ends: keep only this many of its latest balls so the database stays small.
+  retentionBalls: Number(process.env.RETENTION_BALLS ?? 10000),
   // LLM. provider: gemini | groq | openrouter | openai. Leave LLM_API_KEY empty to run without AI
   // (commentary then uses templates, Ask uses its rule router, moderation uses the local filter).
   llmProvider: (process.env.LLM_PROVIDER ?? '').toLowerCase(),
