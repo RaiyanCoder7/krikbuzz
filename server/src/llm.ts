@@ -131,6 +131,12 @@ export class RateLimitedLlm implements LlmClient {
       this.warn('provider returned 429, cooling down');
       throw new LlmUnavailable('LLM rate limited by provider');
     }
+    if (res.status >= 500) {
+      // The provider is overloaded or down (e.g. 503 "high demand"): stop calling it for a moment.
+      this.cooldownUntil = this.now() + 15_000;
+      this.warn(`provider returned ${res.status}, pausing AI calls for 15s`);
+      throw new LlmUnavailable(`LLM provider error ${res.status}`);
+    }
     if (!res.ok) throw new Error(`LLM HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
 

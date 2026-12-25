@@ -81,6 +81,18 @@ describe('RateLimitedLlm', () => {
     expect(llm.available()).toBe(true);
   });
 
+  it('pauses for a while after a provider 5xx (overloaded)', async () => {
+    let now = 1000;
+    let calls = 0;
+    const llm = new RateLimitedLlm({ ...base, now: () => now, fetchFn: (async () => { calls++; return resp({ error: 'high demand' }, 503); }) as unknown as typeof fetch });
+    expect((await failure(llm.complete({ system: 's', user: 'u' }))) instanceof LlmUnavailable).toBe(true);
+    expect(llm.available()).toBe(false);
+    expect((await failure(llm.complete({ system: 's', user: 'u' }))) instanceof LlmUnavailable).toBe(true);
+    expect(calls).toBe(1); // the second attempt never reached the provider
+    now += 16_000;
+    expect(llm.available()).toBe(true);
+  });
+
   it('turns a timeout into LlmUnavailable', async () => {
     const llm = new RateLimitedLlm({
       ...base, timeoutMs: 20,
