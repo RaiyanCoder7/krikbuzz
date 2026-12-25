@@ -57,7 +57,8 @@ const MOD_SYSTEM =
   'Reply with JSON only: {"block": true|false, "reason": "<4 words>"}.';
 
 /**
- * Local filter first (instant, free). Then the LLM, with a 2.5 s timeout.
+ * Local filter first (instant, free). Then the LLM, with a short 1.5 s timeout: a chat send must stay
+ * snappy, and a slow check must not stretch the rate-limit window.
  * If the LLM is missing, slow, over budget or returns garbage we ALLOW (fail open): obvious abuse
  * was already caught locally, and taking chat down whenever a free-tier API hiccups is worse.
  */
@@ -67,7 +68,7 @@ export async function moderate(text: string): Promise<Verdict> {
   const llm = getLlm();
   if (!llm.available()) return local;
   try {
-    const raw = await llm.complete({ system: MOD_SYSTEM, user: JSON.stringify({ message: text }), json: true, maxTokens: 60, priority: 'high', timeoutMs: 2500 });
+    const raw = await llm.complete({ system: MOD_SYSTEM, user: JSON.stringify({ message: text }), json: true, maxTokens: 60, priority: 'high', timeoutMs: 1500 });
     const out = parseJsonObject(raw);
     if (out?.block === true) return { allowed: false, reason: typeof out.reason === 'string' ? out.reason.slice(0, 60) : 'inappropriate' };
     return { allowed: true };
