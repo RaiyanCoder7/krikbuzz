@@ -58,6 +58,8 @@ export function createMatchesRouter(deps: MatchesDeps = {}): Router {
       for (let i = 0; i < n; i++) balls.push(await deps.simulate(req.params.id));
       res.json({ balls });
     } catch (e) {
+      if ((e as Error).name === 'NotLeader')
+        return res.status(409).json({ error: 'not_leader', message: 'Another server instance is driving this match right now' });
       next(e);
     }
   });
