@@ -1,4 +1,5 @@
 import express, { NextFunction, Request, Response } from 'express';
+import path from 'path';
 import { createAskRouter } from './ask';
 import { authRouter } from './auth';
 import { createChatRouter } from './chat';
@@ -35,6 +36,15 @@ export function createApp(deps: AppDeps = {}) {
   app.use('/api/matches', createChatRouter({ publish: deps.publish }));
   app.use('/api/matches', createAskRouter());
   app.use('/api/matches', createSummaryRouter());
+
+  // The web UI. Same origin as the API and the WebSocket, so there is nothing to configure.
+  app.use(
+    express.static(path.join(__dirname, '..', 'public'), {
+      setHeaders: (res, file) => {
+        if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+      },
+    }),
+  );
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 

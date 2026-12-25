@@ -8,6 +8,7 @@ import { Hub } from './hub';
 import { getLlm } from './llmClient';
 import { migrate } from './migrate';
 import { onBallCommitted, scoreAllMatches } from './predictions';
+import { startRetention } from './retention';
 import { Simulator } from './simulator';
 import { maybeSummarize } from './summary';
 
@@ -50,10 +51,14 @@ async function main() {
   backfillCommentary(commentary).catch((e) => console.error('commentary backfill failed', e));
 
   // The always-live demo match: runs from boot, loops forever, survives restarts.
-  if (config.runDemoSimulator) simulatorFor('demo').start();
+  if (config.runDemoSimulator) {
+    simulatorFor('demo').start();
+    startRetention('demo', config.retentionBalls);
+  }
 
-  const shutdown = () => {
-    simulators.forEach((s) => s.stop());
+  const shutdown = async () => {
+    // hand the match to the next instance right away, so a deploy leaves no gap in the feed
+    await Promise.all([...simulators.values()].map((s) => s.release()));
     hub.close();
     server.close(() => pool.end().finally(() => process.exit(0)));
   };
